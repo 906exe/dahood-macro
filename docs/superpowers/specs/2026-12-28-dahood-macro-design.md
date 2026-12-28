@@ -2,7 +2,7 @@
 
 Date : 2026-12-28
 Statut : approuvé (approche A — C++ natif Win32)
-Projet : `C:\Users\906br\Desktop\DaHood Macro\`
+Projet : dossier local `DaHood Macro` (hors dépôt)
 
 ## Intention
 

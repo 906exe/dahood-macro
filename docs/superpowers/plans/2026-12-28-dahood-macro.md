@@ -51,7 +51,7 @@
 
 - [ ] **Step 1: Initialiser le dépôt et ignorer les artefacts**
 
-Dans `C:\Users\906br\Desktop\DaHood Macro` : `git init`. Créer `.gitignore` :
+Dans le dossier du projet : `git init`. Créer `.gitignore` :
 
 ```gitignore
 *.exe
