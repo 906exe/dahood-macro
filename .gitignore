@@ -1,0 +1,5 @@
+*.exe
+*.o
+*.ini
+tests/*.log
+tests/*.png
