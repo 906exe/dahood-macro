@@ -111,3 +111,38 @@ TEST(apply_captured_key_rejects_invalid_changes) {
     CHECK(dh::applyCapturedKey(cfg, dh::CaptureTarget::TriggerOnce, 0) == dh::CaptureResult::IgnoredNotKeyboard);
     CHECK(cfg == before);
 }
+
+TEST(once_steps_default_sequence) {
+    const auto steps = dh::buildOnceSteps(dh::Config{});
+    const std::vector<dh::OnceStep> expected = {
+        {dh::OnceStepKind::Key, dh::kFixedPeriodKey, 0},
+        {dh::OnceStepKind::Wait, 0, dh::kOnceWaitMs},
+        {dh::OnceStepKind::Key, (dh::KeyId)'6', 0},
+        {dh::OnceStepKind::Wait, 0, dh::kOnceWaitMs},
+        {dh::OnceStepKind::Key, (dh::KeyId)'3', 0},
+    };
+    CHECK(steps == expected);
+    CHECK_EQ((unsigned)dh::kFixedPeriodKey, 0xBEu);
+    CHECK_EQ(dh::kOnceWaitMs, 200);
+}
+
+TEST(once_steps_use_configured_keys) {
+    dh::Config cfg;
+    cfg.onceKey1 = 'A';
+    cfg.onceKey2 = 0x20;
+    const auto steps = dh::buildOnceSteps(cfg);
+    CHECK_EQ(steps.size(), (size_t)5);
+    CHECK_EQ(steps[2].key, (dh::KeyId)'A');
+    CHECK_EQ(steps[4].key, (dh::KeyId)0x20);
+    CHECK_EQ(steps[0].key, dh::kFixedPeriodKey);
+    CHECK_EQ(steps[1].waitMs, 200);
+    CHECK_EQ(steps[3].waitMs, 200);
+}
+
+TEST(hold_actions_press_s_then_x_and_release_x_then_s) {
+    const dh::HoldActions hold = dh::buildHoldActions();
+    CHECK_EQ(hold.press[0], (dh::KeyId)'S');
+    CHECK_EQ(hold.press[1], (dh::KeyId)'X');
+    CHECK_EQ(hold.release[0], (dh::KeyId)'X');
+    CHECK_EQ(hold.release[1], (dh::KeyId)'S');
+}
