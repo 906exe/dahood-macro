@@ -32,7 +32,4 @@ smoke: tests/key_logger.exe
 	powershell -NoProfile -ExecutionPolicy Bypass -File tests/smoke_test.ps1
 
 clean:
-	-@if exist DaHoodMacro.exe del /q DaHoodMacro.exe
-	-@if exist tests\*.exe del /q tests\*.exe
-	-@if exist tests\*.log del /q tests\*.log
-	-@if exist tests\*.png del /q tests\*.png
+	-@powershell -NoProfile -Command "Remove-Item -Force -ErrorAction SilentlyContinue DaHoodMacro.exe, tests\*.exe, tests\*.log, tests\*.png"
