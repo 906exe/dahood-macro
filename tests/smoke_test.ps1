@@ -1,6 +1,7 @@
 # Smoke test de bout en bout : lance le build de test de l'app (qui accepte
 # les entrees injectees), un journal clavier, injecte C puis XButton1 maintenu,
-# verifie l'ordre et les delais des touches dans le journal, capture l'UI.
+# puis un second maintien interrompu par Fin (panique), verifie l'ordre et les
+# delais des touches dans le journal, capture l'UI.
 # Script volontairement en ASCII pur (PowerShell 5.1 lit les .ps1 sans BOM en ANSI).
 $ErrorActionPreference = 'Stop'
 
@@ -73,8 +74,8 @@ $app = $null
 $failure = $null
 
 try {
-    # 4. Demarrer le journal (8 s)
-    $logger = Start-Process -FilePath $loggerExe -ArgumentList "8000 `"$logPath`"" -WindowStyle Hidden -PassThru
+    # 4. Demarrer le journal (12 s)
+    $logger = Start-Process -FilePath $loggerExe -ArgumentList "12000 `"$logPath`"" -WindowStyle Hidden -PassThru
     Start-Sleep -Milliseconds 300
 
     # 5. Demarrer l'application de test
@@ -95,7 +96,7 @@ try {
     [NativeInput]::SetCursorPos(20, 20) | Out-Null
     Start-Sleep -Milliseconds 200
 
-    # 6. Scenario : appui C, puis XButton1 maintenu ~350 ms
+    # 6. Scenario A : appui C, puis XButton1 maintenu ~350 ms
     [NativeInput]::KeyTap(0x43)
     Start-Sleep -Milliseconds 700
     [NativeInput]::XButton($true)
@@ -103,7 +104,21 @@ try {
     [NativeInput]::XButton($false)
     Start-Sleep -Milliseconds 400
 
-    # 7. Capture de la fenetre
+    # 6b. Scenario B : XButton1 maintenu, interrompu par Fin (panique).
+    # Le relachement puis un nouvel appui de XButton1 ne doivent rien emettre
+    # tant que les macros sont en pause.
+    [NativeInput]::XButton($true)
+    Start-Sleep -Milliseconds 350
+    [NativeInput]::KeyTap(0x23)
+    Start-Sleep -Milliseconds 200
+    [NativeInput]::XButton($false)
+    Start-Sleep -Milliseconds 100
+    [NativeInput]::XButton($true)
+    Start-Sleep -Milliseconds 120
+    [NativeInput]::XButton($false)
+    Start-Sleep -Milliseconds 300
+
+    # 7. Capture de la fenetre (etat en pause apres la panique)
     $r = New-Object NativeInput+RECT
     [NativeInput]::GetWindowRect($hwnd, [ref]$r) | Out-Null
     $w = $r.Right - $r.Left
@@ -131,7 +146,7 @@ finally {
 $events = @()
 if (Test-Path $logPath) {
     foreach ($line in Get-Content -Path $logPath) {
-        if ($line -match '^t=(\d+) (DOWN|UP) 0x([0-9A-F]{2})$') {
+        if ($line -match '^t=(\d+) (DOWN|UP) 0x([0-9A-F]{2}) injected$') {
             $t = [long]$Matches[1]
             $isDown = $Matches[2] -eq 'DOWN'
             $vk = [Convert]::ToInt32($Matches[3], 16)
@@ -150,7 +165,7 @@ foreach ($e in $events) {
     if ($e.Down) { $tokens += ($labels[[int]$e.Vk] + $dn) } else { $tokens += ($labels[[int]$e.Vk] + $up) }
 }
 $actual = $tokens -join ' '
-$expected = "C$dn C$up .$dn .$up 6$dn 6$up 3$dn 3$up S$dn X$dn X$up S$up"
+$expected = "C$dn C$up .$dn .$up 6$dn 6$up 3$dn 3$up S$dn X$dn X$up S$up S$dn X$dn X$up S$up"
 
 function First-T($vk, $down) {
     $hit = $events | Where-Object { $_.Vk -eq $vk -and $_.Down -eq $down } | Select-Object -First 1

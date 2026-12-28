@@ -15,6 +15,7 @@ Double-clique sur `DaHoodMacro.exe` (Windows 10/11 x64). Une seule instance peut
 
 - Le déclencheur de la macro 1 peut être n'importe quelle touche du clavier ou un bouton de souris (gauche, droit, milieu, X1, X2). Le déclencheur de la macro 2 est lui aussi modifiable (clavier ou souris).
 - Les déclencheurs ne sont jamais bloqués : la touche continue d'arriver à l'application au premier plan.
+- Un appui de souris sur la fenêtre du programme (hors capture d'une touche) est un clic d'interface : il n'active aucune macro. Le relâchement d'un bouton est toujours transmis, même si le curseur termine sur la fenêtre.
 - Les événements synthétiques (envoyés par le programme ou un autre outil) sont ignorés par les hooks.
 
 ## Changer une touche
@@ -55,7 +56,7 @@ mingw32-make test        # tests unitaires (tests\run_tests.exe)
 mingw32-make smoke       # ou : powershell -NoProfile -ExecutionPolicy Bypass -File tests\smoke_test.ps1
 ```
 
-Le smoke test compile un build de test (`-DDH_TEST_ALLOW_INJECTED`) qui accepte les entrées injectées, journalise les touches avec `tests\key_logger.exe` et vérifie l'ordre et les délais. Il écrit une capture dans `tests\smoke_ui.png`.
+Le smoke test compile un build de test (`-DDH_TEST_ALLOW_INJECTED`) qui ne traite que les entrées injectées (il reste insensible aux frappes et clics réels), journalise les touches injectées avec `tests\key_logger.exe` et vérifie l'ordre, les délais et la panique `Fin` pendant un maintien. Il écrit une capture dans `tests\smoke_ui.png`.
 
 ## Avertissement
 

@@ -20,8 +20,11 @@ LRESULT CALLBACK loggerProc(int nCode, WPARAM wParam, LPARAM lParam) {
             dir = "UP";
         }
         if (dir) {
-            std::fprintf(g_log, "t=%llu %s 0x%02X\n", static_cast<unsigned long long>(GetTickCount64() - g_start), dir,
-                         static_cast<unsigned>(kb->vkCode));
+            // Le suffixe " injected" permet au smoke test d'ignorer les
+            // frappes réelles de l'utilisateur pendant l'exécution.
+            const char* suffix = (kb->flags & LLKHF_INJECTED) ? " injected" : "";
+            std::fprintf(g_log, "t=%llu %s 0x%02X%s\n", static_cast<unsigned long long>(GetTickCount64() - g_start),
+                         dir, static_cast<unsigned>(kb->vkCode), suffix);
             std::fflush(g_log);
         }
     }
