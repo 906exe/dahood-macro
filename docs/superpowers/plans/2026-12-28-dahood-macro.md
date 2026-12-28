@@ -139,9 +139,10 @@ TEST(config_from_text_ignores_invalid_and_unknown_lines) {
         "inconnu=12\n"
         "once_key1=abc\n"
         "once_key2=-5\n"
-        "trigger_once=256\n";
+        "trigger_once=9999\n";
     CHECK(dh::configFromText(text) == dh::Config{});
     CHECK(dh::configFromText("") == dh::Config{});
+    CHECK_EQ(dh::configFromText("trigger_once=256\n").triggerOnce, dh::kMouseX1);
     const dh::Config mixed = dh::configFromText("trigger_once=86\nonce_key1=0\n");
     CHECK_EQ(mixed.triggerOnce, (dh::KeyId)'V');
     CHECK_EQ(mixed.onceKey1, (dh::KeyId)'6');
