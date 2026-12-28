@@ -1,5 +1,6 @@
 #include "win_input.h"
 
+#include <array>
 #include <cstring>
 #include <filesystem>
 #include <string>
@@ -41,6 +42,10 @@ constexpr COLORREF kBadgeText = RGB(0xFF, 0x8A, 0x8E);
 constexpr wchar_t kWindowClass[] = L"DaHoodMacroWindow";
 constexpr wchar_t kMutexName[] = L"DaHoodMacro_SingleInstance";
 constexpr UINT_PTR kTimerId = 1;
+constexpr size_t kHookQueueCapacity = 64;
+// Les événements d'un même appui (down puis up injectés ou tapés très vite)
+// sont drainés ensemble : on laisse une petite fenêtre de regroupement.
+constexpr ULONGLONG kHookCoalesceMs = 20;
 
 // En build normal, les événements injectés (par nous ou un autre outil) sont
 // ignorés par nos hooks. Le build de smoke test (-DDH_TEST_ALLOW_INJECTED)
@@ -177,6 +182,19 @@ struct App {
 
     bool lastOnce = false;
     bool lastHold = false;
+
+    // Événements bruts des hooks, traités ensuite par la boucle de messages.
+    struct HookEvent {
+        bool mouse = false;
+        bool pressed = false;
+        bool overOwn = false; // souris : clic sur notre fenêtre, hors capture
+        dh::KeyId key = 0;
+        ULONGLONG time = 0;
+    };
+    std::array<HookEvent, kHookQueueCapacity> hookQueue{};
+    size_t hookQueueRead = 0;
+    size_t hookQueueWrite = 0;
+    size_t hookQueueCount = 0;
 
     App() : engine(sink, config) {}
 
@@ -596,7 +614,9 @@ struct App {
     }
 
     void onTimer() {
-        engine.tick(GetTickCount64());
+        const ULONGLONG now = GetTickCount64();
+        drainHookEvents(now);
+        engine.tick(now);
         const bool once = engine.isOnceRunning();
         const bool hold = engine.isHolding();
         if (once != lastOnce || hold != lastHold) {
@@ -606,6 +626,62 @@ struct App {
                 transientStatus.clear();
             }
             invalidate();
+        }
+    }
+
+    // ----- File d'événements des hooks --------------------------------------
+    //
+    // Les hooks bas niveau ne doivent pas appeler SendInput eux-mêmes : les
+    // événements sont mis en file puis traités par le timer (10 ms) après une
+    // courte fenêtre de regroupement (kHookCoalesceMs). L'événement d'origine
+    // (et son relâchement) est ainsi entièrement propagé avant que la séquence
+    // générée ne parte : l'application au premier plan et les autres hooks
+    // voient C↓ C↑ puis .↓ .↑ 6↓ 6↑ 3↓ 3↑.
+
+    void enqueueHookEvent(const HookEvent& ev) {
+        if (hookQueueCount == hookQueue.size()) {
+            return; // file saturée (ne devrait pas arriver) : événement abandonné
+        }
+        hookQueue[hookQueueWrite] = ev;
+        hookQueue[hookQueueWrite].time = GetTickCount64();
+        hookQueueWrite = (hookQueueWrite + 1) % hookQueue.size();
+        ++hookQueueCount;
+    }
+
+    void enqueueKey(dh::KeyId vk, bool down) {
+        HookEvent ev;
+        ev.mouse = false;
+        ev.pressed = down;
+        ev.key = vk;
+        enqueueHookEvent(ev);
+    }
+
+    void enqueueMouse(dh::KeyId key, bool pressed, bool overOwn) {
+        HookEvent ev;
+        ev.mouse = true;
+        ev.pressed = pressed;
+        ev.overOwn = overOwn;
+        ev.key = key;
+        enqueueHookEvent(ev);
+    }
+
+    void drainHookEvents(ULONGLONG now) {
+        while (hookQueueCount > 0) {
+            const HookEvent& front = hookQueue[hookQueueRead];
+            if (now - front.time < kHookCoalesceMs) {
+                break; // laisse le temps aux événements liés d'arriver
+            }
+            const HookEvent ev = front;
+            hookQueueRead = (hookQueueRead + 1) % hookQueue.size();
+            --hookQueueCount;
+            if (ev.mouse) {
+                if (ev.overOwn) {
+                    continue; // clic sur notre propre interface : pas une macro
+                }
+                handleMouse(ev.key, ev.pressed);
+            } else {
+                handleKeyboard(ev.key, ev.pressed);
+            }
         }
     }
 };
@@ -618,9 +694,9 @@ LRESULT CALLBACK keyboardHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
         const bool injected = (kb->flags & LLKHF_INJECTED) != 0;
         if (!shouldIgnoreInjected(injected)) {
             if (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN) {
-                g_app->handleKeyboard(static_cast<dh::KeyId>(kb->vkCode), true);
+                g_app->enqueueKey(static_cast<dh::KeyId>(kb->vkCode), true);
             } else if (wParam == WM_KEYUP || wParam == WM_SYSKEYUP) {
-                g_app->handleKeyboard(static_cast<dh::KeyId>(kb->vkCode), false);
+                g_app->enqueueKey(static_cast<dh::KeyId>(kb->vkCode), false);
             }
         }
     }
@@ -640,13 +716,10 @@ LRESULT CALLBACK mouseHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
             bool pressed = false;
             const dh::KeyId key = dh::mouseKeyFromHookMessage(static_cast<UINT>(wParam), param, pressed);
             if (key != 0) {
-                bool overOwnWindow = false;
-                if (!g_app->capturing) {
-                    overOwnWindow = g_app->isPointOverOwnWindow(ms->pt);
-                }
-                if (!overOwnWindow) {
-                    g_app->handleMouse(key, pressed);
-                }
+                // L'état « sur notre fenêtre » est évalué au moment du hook :
+                // le clic qui ouvre une capture ne doit jamais servir de touche.
+                const bool overOwn = !g_app->capturing && g_app->isPointOverOwnWindow(ms->pt);
+                g_app->enqueueMouse(key, pressed, overOwn);
             }
         }
     }
