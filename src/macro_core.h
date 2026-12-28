@@ -45,6 +45,10 @@ bool isMouseKey(KeyId key);
 bool isValidTriggerKey(KeyId key);
 bool isValidOutputKey(KeyId key);
 
+// Décision du hook souris : true si l'événement est un clic sur notre propre
+// interface à ignorer. Seuls les appuis réels hors capture peuvent l'être.
+bool isOwnUiMouseEvent(bool pressed, bool capturing, bool injected, bool pointOverOwnWindow);
+
 std::wstring keyDisplayName(KeyId key);
 
 std::string serializeConfig(const Config& cfg);

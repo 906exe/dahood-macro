@@ -30,6 +30,25 @@ TEST(key_validation) {
     CHECK(!dh::isValidOutputKey(dh::kMouseX1));
 }
 
+TEST(own_ui_mouse_down_is_ignored_only_outside_capture) {
+    CHECK(dh::isOwnUiMouseEvent(true, false, false, true));
+    CHECK(!dh::isOwnUiMouseEvent(true, false, false, false));
+    CHECK(!dh::isOwnUiMouseEvent(true, true, false, true));
+}
+
+TEST(own_ui_mouse_up_is_never_ignored) {
+    // Régression : un relâchement au-dessus de notre fenêtre doit toujours
+    // atteindre le moteur, sinon S/X restent maintenues.
+    CHECK(!dh::isOwnUiMouseEvent(false, false, false, true));
+    CHECK(!dh::isOwnUiMouseEvent(false, true, false, true));
+}
+
+TEST(injected_mouse_events_bypass_own_window_filter) {
+    // Build de test : le curseur peut être au-dessus de l'app pendant l'injection.
+    CHECK(!dh::isOwnUiMouseEvent(true, false, true, true));
+    CHECK(!dh::isOwnUiMouseEvent(false, false, true, true));
+}
+
 TEST(key_display_names_in_french) {
     CHECK(dh::keyDisplayName('C') == L"C");
     CHECK(dh::keyDisplayName('6') == L"6");

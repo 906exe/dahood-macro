@@ -20,6 +20,25 @@ bool isValidOutputKey(KeyId key) {
     return isKeyboardKey(key);
 }
 
+bool isOwnUiMouseEvent(bool pressed, bool capturing, bool injected, bool pointOverOwnWindow) {
+    if (!pressed) {
+        // Un relâchement n'est jamais ignoré : si le curseur termine sur notre
+        // fenêtre pendant qu'un bouton souris déclencheur est maintenu, le
+        // moteur doit recevoir le relâchement pour émettre X↑ puis S↑.
+        return false;
+    }
+    if (injected) {
+        // Build de test : une entrée injectée reste traitée même si le curseur
+        // se trouve au-dessus de l'application.
+        return false;
+    }
+    if (capturing) {
+        // En capture, le clic sert à choisir la nouvelle touche.
+        return false;
+    }
+    return pointOverOwnWindow;
+}
+
 std::wstring keyDisplayName(KeyId key) {
     if ((key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9')) {
         return std::wstring(1, static_cast<wchar_t>(key));

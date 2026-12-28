@@ -49,11 +49,11 @@ constexpr ULONGLONG kHookCoalesceMs = 20;
 
 // En build normal, les événements injectés (par nous ou un autre outil) sont
 // ignorés par nos hooks. Le build de smoke test (-DDH_TEST_ALLOW_INJECTED)
-// les accepte pour pouvoir être piloté par SendInput.
-bool shouldIgnoreInjected(bool injected) {
+// n'accepte au contraire que les événements injectés : il est piloté par
+// SendInput et reste insensible aux frappes et clics réels pendant le test.
+bool shouldIgnoreHookEvent(bool injected) {
 #ifdef DH_TEST_ALLOW_INJECTED
-    (void)injected;
-    return false;
+    return !injected;
 #else
     return injected;
 #endif
@@ -187,7 +187,7 @@ struct App {
     struct HookEvent {
         bool mouse = false;
         bool pressed = false;
-        bool overOwn = false; // souris : clic sur notre fenêtre, hors capture
+        bool overOwn = false; // souris : appui sur notre fenêtre, hors capture
         dh::KeyId key = 0;
         ULONGLONG time = 0;
     };
@@ -633,10 +633,10 @@ struct App {
     //
     // Les hooks bas niveau ne doivent pas appeler SendInput eux-mêmes : les
     // événements sont mis en file puis traités par le timer (10 ms) après une
-    // courte fenêtre de regroupement (kHookCoalesceMs). L'événement d'origine
-    // (et son relâchement) est ainsi entièrement propagé avant que la séquence
-    // générée ne parte : l'application au premier plan et les autres hooks
-    // voient C↓ C↑ puis .↓ .↑ 6↓ 6↑ 3↓ 3↑.
+    // courte fenêtre de regroupement (kHookCoalesceMs). L'appui déclencheur
+    // est ainsi propagé à l'application au premier plan et aux autres hooks
+    // avant que la séquence générée ne parte ; pour un appui bref (down+up
+    // dans la fenêtre), le relâchement est propagé lui aussi avant la sortie.
 
     void enqueueHookEvent(const HookEvent& ev) {
         if (hookQueueCount == hookQueue.size()) {
@@ -692,7 +692,7 @@ LRESULT CALLBACK keyboardHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode == HC_ACTION && g_app) {
         const auto* kb = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lParam);
         const bool injected = (kb->flags & LLKHF_INJECTED) != 0;
-        if (!shouldIgnoreInjected(injected)) {
+        if (!shouldIgnoreHookEvent(injected)) {
             if (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN) {
                 g_app->enqueueKey(static_cast<dh::KeyId>(kb->vkCode), true);
             } else if (wParam == WM_KEYUP || wParam == WM_SYSKEYUP) {
@@ -707,7 +707,7 @@ LRESULT CALLBACK mouseHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode == HC_ACTION && g_app) {
         const auto* ms = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
         const bool injected = (ms->flags & LLMHF_INJECTED) != 0;
-        if (!shouldIgnoreInjected(injected)) {
+        if (!shouldIgnoreHookEvent(injected)) {
             WPARAM param = wParam;
             if (wParam == WM_XBUTTONDOWN || wParam == WM_XBUTTONUP) {
                 // En hook bas niveau, le bouton X est dans mouseData (pas dans wParam).
@@ -718,7 +718,10 @@ LRESULT CALLBACK mouseHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
             if (key != 0) {
                 // L'état « sur notre fenêtre » est évalué au moment du hook :
                 // le clic qui ouvre une capture ne doit jamais servir de touche.
-                const bool overOwn = !g_app->capturing && g_app->isPointOverOwnWindow(ms->pt);
+                // Seuls les appuis réels hors capture peuvent être ignorés ;
+                // un relâchement passe toujours (voir isOwnUiMouseEvent).
+                const bool overOwn = dh::isOwnUiMouseEvent(
+                    pressed, g_app->capturing, injected, g_app->isPointOverOwnWindow(ms->pt));
                 g_app->enqueueMouse(key, pressed, overOwn);
             }
         }
