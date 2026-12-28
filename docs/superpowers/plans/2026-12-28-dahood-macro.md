@@ -413,7 +413,7 @@ private:
 
 - [ ] **Step 1: Écrire les tests (échouent)**
 
-`tests/test_engine.cpp` : helpers `Event{bool down; KeyId key;}`, `FakeSink : IInputSink` qui empile les événements, `keyStr(KeyId)` (caractère imprimable si < 128, sinon `0x%02X`), `show(events)` qui produit par ex. `"+. -. +6 -6 +3 -3"`. Tests :
+`tests/test_engine.cpp` : helpers `Event{bool down; KeyId key;}`, `FakeSink : IInputSink` qui empile les événements, `keyStr(KeyId)` (`kFixedPeriodKey` → `.`, caractère imprimable ASCII `0x20..0x7E`, sinon `0x%02X`), `show(events)` qui produit par ex. `"+. -. +6 -6 +3 -3"`. Tests :
 
 ```cpp
 TEST(once_fires_dot_then_waits_200_then_key1_then_waits_200_then_key2) {
@@ -475,7 +475,7 @@ TEST(release_all_stops_hold_and_cancels_once_without_sticking) {
     FakeSink sink; dh::MacroEngine e(sink, dh::Config{});
     e.onKeyDown('C', 0); e.tick(200);
     e.onKeyDown(dh::kMouseX1, 250);
-    CHECK_EQ(show(sink.take()), std::string("+6 -6 +S +X"));
+    CHECK_EQ(show(sink.take()), std::string("+. -. +6 -6 +S +X"));
     e.releaseAll();
     CHECK_EQ(show(sink.take()), std::string("-X -S"));
     CHECK(!e.isOnceRunning()); CHECK(!e.isHolding()); CHECK(e.enabled());
