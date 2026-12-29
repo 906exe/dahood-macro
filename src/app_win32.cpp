@@ -40,7 +40,14 @@ constexpr COLORREF kBadgeBorder = RGB(0x52, 0x29, 0x30);
 constexpr COLORREF kBadgeText = RGB(0xFF, 0x8A, 0x8E);
 
 constexpr wchar_t kWindowClass[] = L"DaHoodMacroWindow";
+#ifdef DH_TEST_ALLOW_INJECTED
+// Le build de smoke test peut tourner à côté de l'application normale.
+constexpr wchar_t kMutexName[] = L"DaHoodMacroTest_SingleInstance";
+#else
 constexpr wchar_t kMutexName[] = L"DaHoodMacro_SingleInstance";
+#endif
+constexpr wchar_t kAppVersion[] = L"v1.1";
+constexpr int kAppIconId = 101; // ressource ICON de src/app.rc
 constexpr UINT_PTR kTimerId = 1;
 constexpr size_t kHookQueueCapacity = 64;
 // Les événements d'un même appui (down puis up injectés ou tapés très vite)
@@ -159,6 +166,7 @@ struct App {
 
     int dpi = 96;
     HFONT titleFont = nullptr;
+    HFONT logoFont = nullptr;
     HFONT cardTitleFont = nullptr;
     HFONT labelFont = nullptr;
     HFONT bodyFont = nullptr;
@@ -231,6 +239,7 @@ struct App {
     void createFonts() {
         const wchar_t* face = fontFamilyExists(L"Bahnschrift") ? L"Bahnschrift" : L"Segoe UI";
         titleFont = makeFont(40, FW_BOLD, face);
+        logoFont = makeFont(18, FW_BOLD, face);
         cardTitleFont = makeFont(19, FW_SEMIBOLD, face);
         labelFont = makeFont(11, FW_SEMIBOLD, face);
         bodyFont = makeFont(13, FW_NORMAL, face);
@@ -240,7 +249,7 @@ struct App {
     }
 
     void destroyFonts() {
-        HFONT* fonts[] = {&titleFont, &cardTitleFont, &labelFont, &bodyFont, &chipFont, &smallFont, &pillFont};
+        HFONT* fonts[] = {&titleFont, &logoFont, &cardTitleFont, &labelFont, &bodyFont, &chipFont, &smallFont, &pillFont};
         for (HFONT* f : fonts) {
             if (*f) {
                 DeleteObject(*f);
@@ -280,8 +289,17 @@ struct App {
         DeleteDC(dc);
     }
 
+    void drawLogo(HDC dc, const RECT& r) {
+        fillRoundRect(dc, r, S(12), kAccent, RGB(0xB8, 0x32, 0x38), lineW());
+        drawText(dc, logoFont, RGB(0xFF, 0xFF, 0xFF), L"906", r,
+                 DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    }
+
     void drawHeader(HDC dc) {
-        const int left = S(28);
+        const RECT logoRect = scaled(RECT{28, 14, 72, 58});
+        drawLogo(dc, logoRect);
+
+        const int left = logoRect.right + S(14);
         const int top = S(12);
         const int bottom = S(68);
         SelectObject(dc, titleFont);
@@ -297,7 +315,7 @@ struct App {
         RECT r2{x2, top, x3 + S(4), bottom};
         drawText(dc, titleFont, kTextSoft, L"MACRO", r2, DT_LEFT | DT_BOTTOM | DT_SINGLELINE);
         RECT r3{x3, top, x3 + S(80), bottom - S(5)};
-        drawText(dc, smallFont, kMuted, L"v1.0", r3, DT_LEFT | DT_BOTTOM | DT_SINGLELINE);
+        drawText(dc, smallFont, kMuted, kAppVersion, r3, DT_LEFT | DT_BOTTOM | DT_SINGLELINE);
 
         drawToggle(dc);
     }
@@ -325,10 +343,16 @@ struct App {
                  DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     }
 
-    void drawBadge(HDC dc, const RECT& logicalRect, const wchar_t* text) {
+    void drawBadge(HDC dc, const RECT& logicalRect, const wchar_t* text, bool active = false) {
         const RECT r = scaled(logicalRect);
-        fillRoundRect(dc, r, S(8), kBadgeBg, kBadgeBorder, lineW());
-        drawText(dc, labelFont, kBadgeText, text, r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        fillRoundRect(dc, r, S(8), active ? kPillActiveBg : kBadgeBg,
+                      active ? kPillActiveBorder : kBadgeBorder, lineW());
+        drawText(dc, labelFont, active ? kPillActiveText : kBadgeText, text, r,
+                 DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    }
+
+    std::wstring waitLabel(int ms) const {
+        return L"\u2192 " + std::to_wstring(ms) + L" ms";
     }
 
     void drawChipBox(HDC dc, const RECT& logicalRect, const std::wstring& label, bool hoveredChip,
@@ -358,7 +382,9 @@ struct App {
         fillRoundRect(dc, scaled(cardOnce), S(16), kCard, kCardBorder, lineW());
         drawText(dc, cardTitleFont, kText, L"MACRO 1 \u00B7 DAHOOD", scaled(RECT{48, 102, 404, 128}),
                  DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-        drawBadge(dc, badgeOnce, L"UNE FOIS \u00C0 L'APPUI");
+        const bool onceActive = engine.isOnceRunning();
+        drawBadge(dc, badgeOnce, onceActive ? L"MACRO 1 EN COURS" : L"UNE FOIS \u00C0 L'APPUI",
+                  onceActive);
 
         drawText(dc, labelFont, kMuted, L"D\u00C9CLENCHEUR", scaled(RECT{48, 144, 300, 160}),
                  DT_LEFT | DT_VCENTER | DT_SINGLELINE);
@@ -371,16 +397,20 @@ struct App {
                  DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
         drawChipBox(dc, chipPeriod, L".", false, false, true);
-        drawText(dc, smallFont, kMuted, L"\u2192 200 ms", scaled(RECT{114, 246, 196, 290}),
-                 DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        drawText(dc, smallFont, kMuted, waitLabel(dh::kOnceWaitBeforeKey1Ms),
+                 scaled(RECT{114, 246, 196, 290}), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         drawChip(dc, hitOnceKey1, dh::keyDisplayName(config.onceKey1), HitId::OnceKey1,
                  dh::CaptureTarget::OnceKey1);
-        drawText(dc, smallFont, kMuted, L"\u2192 200 ms", scaled(RECT{272, 246, 354, 290}),
-                 DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        drawText(dc, smallFont, kMuted, waitLabel(dh::kOnceWaitBeforeKey2Ms),
+                 scaled(RECT{272, 246, 354, 290}), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         drawChip(dc, hitOnceKey2, dh::keyDisplayName(config.onceKey2), HitId::OnceKey2,
                  dh::CaptureTarget::OnceKey2);
 
-        drawText(dc, smallFont, kMuted, L"Touches 6 et 3 modifiables en cliquant dessus",
+        const std::wstring key1 = dh::keyDisplayName(config.onceKey1);
+        const std::wstring key2 = dh::keyDisplayName(config.onceKey2);
+        drawText(dc, smallFont, kMuted,
+                 L"Touches " + key1 + L" et " + key2 + L" modifiables \u00B7 " + key1 +
+                     L" = n\u00B0 de l'emote Moon Walk",
                  scaled(RECT{48, 300, 592, 318}), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     }
 
@@ -388,7 +418,9 @@ struct App {
         fillRoundRect(dc, scaled(cardHold), S(16), kCard, kCardBorder, lineW());
         drawText(dc, cardTitleFont, kText, L"MACRO 2 \u00B7 RUN DAHOOD", scaled(RECT{48, 364, 404, 390}),
                  DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-        drawBadge(dc, badgeHold, L"TANT QUE MAINTENU");
+        const bool holdActive = engine.isHolding();
+        drawBadge(dc, badgeHold, holdActive ? L"MACRO 2 EN COURS" : L"TANT QUE MAINTENU",
+                  holdActive);
 
         drawText(dc, labelFont, kMuted, L"ACTIVATION", scaled(RECT{48, 406, 300, 422}),
                  DT_LEFT | DT_VCENTER | DT_SINGLELINE);
@@ -422,7 +454,7 @@ struct App {
             return L"Macro 1 en cours\u2026";
         }
         if (engine.isHolding()) {
-            return L"S + X maintenus";
+            return L"Macro 2 en cours\u2026 (S + X maintenus)";
         }
         if (!transientStatus.empty()) {
             return transientStatus;
@@ -876,8 +908,18 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
     wc.lpfnWndProc = windowProc;
     wc.hInstance = hInstance;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
-    wc.hIconSm = wc.hIcon;
+    wc.hIcon = static_cast<HICON>(LoadImageW(hInstance, MAKEINTRESOURCEW(kAppIconId), IMAGE_ICON,
+                                            GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON),
+                                            LR_DEFAULTCOLOR));
+    wc.hIconSm = static_cast<HICON>(LoadImageW(hInstance, MAKEINTRESOURCEW(kAppIconId), IMAGE_ICON,
+                                               GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON),
+                                               LR_DEFAULTCOLOR));
+    if (!wc.hIcon) {
+        wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    }
+    if (!wc.hIconSm) {
+        wc.hIconSm = wc.hIcon;
+    }
     wc.lpszClassName = kWindowClass;
     if (!RegisterClassExW(&wc)) {
         MessageBoxW(nullptr, L"Impossible d'enregistrer la fen\u00EAtre.", L"DaHood Macro", MB_ICONERROR | MB_OK);

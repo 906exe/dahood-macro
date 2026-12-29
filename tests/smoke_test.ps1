@@ -1,19 +1,25 @@
-# Smoke test de bout en bout : lance le build de test de l'app (qui accepte
-# les entrees injectees), un journal clavier, injecte C puis XButton1 maintenu,
-# puis un second maintien interrompu par Fin (panique), verifie l'ordre et les
-# delais des touches dans le journal, capture l'UI.
+# Smoke test de bout en bout : lance le build de test de l'app (qui ne retient
+# que les evenements injectes), un journal clavier, injecte C puis XButton1
+# maintenu, puis un second maintien interrompu par Fin (panique), verifie
+# l'ordre et les delais des touches dans le journal, capture l'UI pendant le
+# maintien (Macro 2 en cours) puis en pause.
 # Script volontairement en ASCII pur (PowerShell 5.1 lit les .ps1 sans BOM en ANSI).
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
+Push-Location $root
 $src = @('macro_core', 'macro_engine', 'config_io', 'win_input', 'app_win32') | ForEach-Object { "$root\src\$_.cpp" }
+$resObj = "$root\src\app_res.o"
 $testExe = "$PSScriptRoot\DaHoodMacroTest.exe"
 $loggerExe = "$PSScriptRoot\key_logger.exe"
 $logPath = "$PSScriptRoot\smoke_keys.log"
 $uiPath = "$PSScriptRoot\smoke_ui.png"
+$holdUiPath = "$PSScriptRoot\smoke_ui_hold.png"
 
-# 1. Compiler le build de test de l'application
-& g++ -std=c++17 -O2 -Wall -Wextra -finput-charset=UTF-8 -DUNICODE -D_UNICODE -DDH_TEST_ALLOW_INJECTED -municode -mwindows -static -static-libgcc -static-libstdc++ -o $testExe @src -luser32 -lgdi32
+# 1. Compiler les ressources (icone) puis le build de test de l'application
+& windres "$root\src\app.rc" -O coff -o $resObj
+if ($LASTEXITCODE -ne 0) { Write-Host 'SMOKE TEST: FAIL (compilation ressources)'; exit 1 }
+& g++ -std=c++17 -O2 -Wall -Wextra -finput-charset=UTF-8 -DUNICODE -D_UNICODE -DDH_TEST_ALLOW_INJECTED -municode -mwindows -static -static-libgcc -static-libstdc++ -o $testExe @src $resObj -luser32 -lgdi32
 if ($LASTEXITCODE -ne 0) { Write-Host 'SMOKE TEST: FAIL (compilation app)'; exit 1 }
 
 # 2. Compiler le journal clavier
@@ -21,7 +27,7 @@ if ($LASTEXITCODE -ne 0) { Write-Host 'SMOKE TEST: FAIL (compilation app)'; exit
 if ($LASTEXITCODE -ne 0) { Write-Host 'SMOKE TEST: FAIL (compilation journal)'; exit 1 }
 
 # 3. Nettoyer les artefacts precedents
-foreach ($f in @($logPath, "$PSScriptRoot\dahood_macro.ini", $uiPath)) {
+foreach ($f in @($logPath, "$PSScriptRoot\dahood_macro.ini", $uiPath, $holdUiPath)) {
     if (Test-Path $f) { Remove-Item $f -Force }
 }
 
@@ -69,6 +75,19 @@ public static class NativeInput {
 }
 '@
 
+function Save-WindowShot([IntPtr]$window, [string]$path) {
+    $r = New-Object NativeInput+RECT
+    [NativeInput]::GetWindowRect($window, [ref]$r) | Out-Null
+    $w = $r.Right - $r.Left
+    $h = $r.Bottom - $r.Top
+    $bmp = New-Object System.Drawing.Bitmap $w, $h
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen($r.Left, $r.Top, 0, 0, (New-Object System.Drawing.Size($w, $h)))
+    $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $g.Dispose()
+    $bmp.Dispose()
+}
+
 $logger = $null
 $app = $null
 $failure = $null
@@ -100,7 +119,9 @@ try {
     [NativeInput]::KeyTap(0x43)
     Start-Sleep -Milliseconds 700
     [NativeInput]::XButton($true)
-    Start-Sleep -Milliseconds 350
+    Start-Sleep -Milliseconds 200
+    Save-WindowShot $hwnd $holdUiPath   # etat "Macro 2 en cours" pendant le maintien
+    Start-Sleep -Milliseconds 150
     [NativeInput]::XButton($false)
     Start-Sleep -Milliseconds 400
 
@@ -119,16 +140,7 @@ try {
     Start-Sleep -Milliseconds 300
 
     # 7. Capture de la fenetre (etat en pause apres la panique)
-    $r = New-Object NativeInput+RECT
-    [NativeInput]::GetWindowRect($hwnd, [ref]$r) | Out-Null
-    $w = $r.Right - $r.Left
-    $h = $r.Bottom - $r.Top
-    $bmp = New-Object System.Drawing.Bitmap $w, $h
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.CopyFromScreen($r.Left, $r.Top, 0, 0, (New-Object System.Drawing.Size($w, $h)))
-    $bmp.Save($uiPath, [System.Drawing.Imaging.ImageFormat]::Png)
-    $g.Dispose()
-    $bmp.Dispose()
+    Save-WindowShot $hwnd $uiPath
 }
 catch {
     $failure = $_.Exception.Message
@@ -193,7 +205,7 @@ if ($null -ne $tDot -and $null -ne $t6) {
 
 if ($null -ne $t6 -and $null -ne $t3) {
     $d2 = $t3 - $t6
-    if ($d2 -lt 150 -or $d2 -gt 500) { $problems += "delai 6 -> 3 hors plage [150,500]: $d2 ms" }
+    if ($d2 -lt 250 -or $d2 -gt 650) { $problems += "delai 6 -> 3 hors plage [250,650]: $d2 ms" }
 } else { $problems += 'evenements 6 ou 3 manquants' }
 
 if ($null -ne $tS -and $null -ne $tXUp) {
@@ -217,4 +229,5 @@ else {
 
 if (Test-Path $logPath) { Remove-Item $logPath -Force }
 if (Test-Path $testExe) { Remove-Item $testExe -Force }
+Pop-Location
 exit $code

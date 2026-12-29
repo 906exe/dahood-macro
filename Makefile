@@ -5,6 +5,7 @@ APP_FLAGS := $(COMMON_FLAGS) -municode -mwindows -static -static-libgcc -static-
 TEST_FLAGS := $(COMMON_FLAGS) -static -static-libgcc -static-libstdc++
 
 APP_SRC := src/macro_core.cpp src/macro_engine.cpp src/config_io.cpp src/win_input.cpp src/app_win32.cpp
+APP_RES := src/app_res.o
 CORE_SRC := src/macro_core.cpp src/macro_engine.cpp src/config_io.cpp src/win_input.cpp
 APP_HEADERS := $(wildcard src/*.h)
 TEST_SRC := tests/test_main.cpp tests/test_core.cpp tests/test_config_io.cpp tests/test_engine.cpp tests/test_win_input.cpp
@@ -13,8 +14,11 @@ TEST_SRC := tests/test_main.cpp tests/test_core.cpp tests/test_config_io.cpp tes
 
 all: DaHoodMacro.exe
 
-DaHoodMacro.exe: $(APP_SRC) $(APP_HEADERS)
-	$(CXX) $(APP_FLAGS) -o $@ $(APP_SRC) -luser32 -lgdi32
+src/app_res.o: src/app.rc assets/logo.ico
+	windres src/app.rc -O coff -o $@
+
+DaHoodMacro.exe: $(APP_SRC) $(APP_RES) $(APP_HEADERS)
+	$(CXX) $(APP_FLAGS) -o $@ $(APP_SRC) $(APP_RES) -luser32 -lgdi32
 
 tests/run_tests.exe: $(TEST_SRC) $(CORE_SRC) $(APP_HEADERS) tests/test_framework.h
 	$(CXX) $(TEST_FLAGS) -o $@ $(TEST_SRC) $(CORE_SRC) -luser32
@@ -22,8 +26,8 @@ tests/run_tests.exe: $(TEST_SRC) $(CORE_SRC) $(APP_HEADERS) tests/test_framework
 tests/key_logger.exe: tests/key_logger.cpp
 	$(CXX) $(TEST_FLAGS) -o $@ tests/key_logger.cpp -luser32 -lwinmm
 
-tests/DaHoodMacroTest.exe: $(APP_SRC) $(APP_HEADERS)
-	$(CXX) $(APP_FLAGS) -DDH_TEST_ALLOW_INJECTED -o $@ $(APP_SRC) -luser32 -lgdi32
+tests/DaHoodMacroTest.exe: $(APP_SRC) $(APP_RES) $(APP_HEADERS)
+	$(CXX) $(APP_FLAGS) -DDH_TEST_ALLOW_INJECTED -o $@ $(APP_SRC) $(APP_RES) -luser32 -lgdi32
 
 test: tests/run_tests.exe
 	tests/run_tests.exe
@@ -32,4 +36,4 @@ smoke: tests/key_logger.exe
 	powershell -NoProfile -ExecutionPolicy Bypass -File tests/smoke_test.ps1
 
 clean:
-	-@powershell -NoProfile -Command "Remove-Item -Force -ErrorAction SilentlyContinue DaHoodMacro.exe, tests\*.exe, tests\*.log, tests\*.png"
+	-@powershell -NoProfile -Command "Remove-Item -Force -ErrorAction SilentlyContinue DaHoodMacro.exe, src\app_res.o, tests\*.exe, tests\*.log, tests\*.png"

@@ -6,14 +6,23 @@ Logiciel Windows maison dédié à **Da Hood** (Roblox) : un seul exécutable po
 
 ## Lancement
 
-Double-clique sur `DaHoodMacro.exe` (Windows 10/11 x64). Une seule instance peut tourner à la fois. Les macros sont actives dès le lancement (pastille verte « MACROS ACTIVES »).
+Double-clique sur `DaHoodMacro.exe` (Windows 10/11 x64). Une seule instance peut tourner à la fois. Les macros sont actives dès le lancement (pastille verte « MACROS ACTIVES »). L'icône de l'exécutable et de la fenêtre, comme l'en-tête de l'interface, portent le logo **906**.
 
 ## Les deux macros
 
 | Macro | Déclencheur par défaut | Comportement |
 | --- | --- | --- |
-| **Macro 1 · DAHOOD** | `C` (modifiable) | À chaque appui : tape `.`, attend 200 ms, tape `6`, attend 200 ms, tape `3`. Le `.` et les deux attentes de 200 ms sont fixes. `6` et `3` sont modifiables (clavier uniquement). |
+| **Macro 1 · DAHOOD** | `C` (modifiable) | À chaque appui : tape `.`, attend 200 ms, tape `6`, attend 300 ms, tape `3`. Le `.` et les deux attentes (200 ms puis 300 ms) sont fixes. `6` et `3` sont modifiables (clavier uniquement). |
 | **Macro 2 · RUN DAHOOD** | `Souris X1` (modifiable) | Tant que le bouton est maintenu : maintient `S` puis `X`. Au relâchement : relâche `X` puis `S`. Seul le bouton d'activation est modifiable ; `S` et `X` sont fixes. |
+
+### Emote Moon Walk (macro 1)
+
+La macro 1 est prévue pour l'emote **Moon Walk** : il faut posséder l'emote ([Moon Walk — catalogue Roblox](https://www.roblox.com/fr/catalog/79127989560307/Moon-Walk)) et que la touche `6` corresponde au numéro de l'emote. Si l'emote est placée sur un autre numéro, clique sur la puce `6` et appuie sur la touche correspondante.
+
+### Indicateurs en cours
+
+- Pendant la séquence de la macro 1 : le badge de la carte 1 affiche « MACRO 1 EN COURS » et le pied « Macro 1 en cours… ».
+- Tant que le bouton de la macro 2 est maintenu : le badge de la carte 2 affiche « MACRO 2 EN COURS » et le pied « Macro 2 en cours… (S + X maintenus) ».
 
 - Le déclencheur de la macro 1 peut être n'importe quelle touche du clavier ou un bouton de souris (gauche, droit, milieu, X1, X2). Le déclencheur de la macro 2 est lui aussi modifiable (clavier ou souris).
 - Les déclencheurs ne sont jamais bloqués : la touche continue d'arriver à l'application au premier plan.
@@ -49,7 +58,7 @@ Les valeurs sont des codes de touches : code virtuel Windows pour le clavier (`C
 
 ## Compiler et tester
 
-Prérequis : MinGW-w64 (g++ 16.2, `mingw32-make`).
+Prérequis : MinGW-w64 (g++ 16.2, `mingw32-make`, `windres`).
 
 ```powershell
 .\build.bat              # compile DaHoodMacro.exe (build.bat --no-pause pour la CI)
@@ -58,7 +67,9 @@ mingw32-make test        # tests unitaires (tests\run_tests.exe)
 mingw32-make smoke       # ou : powershell -NoProfile -ExecutionPolicy Bypass -File tests\smoke_test.ps1
 ```
 
-Le smoke test compile un build de test (`-DDH_TEST_ALLOW_INJECTED`) qui ne traite que les entrées injectées (il reste insensible aux frappes et clics réels), journalise les touches injectées avec `tests\key_logger.exe` et vérifie l'ordre, les délais et la panique `Fin` pendant un maintien. Il écrit une capture dans `tests\smoke_ui.png`.
+Les ressources (`src\app.rc`, `assets\logo.ico`) sont compilées avec `windres` (fourni avec MinGW-w64) pour intégrer l'icône 906 et les informations de version à l'exécutable.
+
+Le smoke test compile un build de test (`-DDH_TEST_ALLOW_INJECTED`) qui ne traite que les entrées injectées (il reste insensible aux frappes et clics réels), journalise les touches injectées avec `tests\key_logger.exe` et vérifie l'ordre, les délais (`. → 200 ms → 6 → 300 ms → 3`) et la panique `Fin` pendant un maintien. Il écrit deux captures : `tests\smoke_ui_hold.png` (pendant le maintien, « Macro 2 en cours ») et `tests\smoke_ui.png` (en pause après la panique).
 
 ## Avertissement
 

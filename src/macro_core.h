@@ -18,7 +18,8 @@ constexpr KeyId kMouseMiddle = 0x0104;
 
 // Constantes de comportement (non modifiables dans l'interface).
 constexpr KeyId kFixedPeriodKey = 0xBE; // touche « . » (OEMPeriod)
-constexpr int kOnceWaitMs = 200;
+constexpr int kOnceWaitBeforeKey1Ms = 200; // attente entre « . » et la 1re touche
+constexpr int kOnceWaitBeforeKey2Ms = 300; // attente entre la 1re et la 2e touche
 constexpr KeyId kHoldKey1 = 'S';
 constexpr KeyId kHoldKey2 = 'X';
 constexpr KeyId kPanicKey = 0x23;  // Fin
@@ -81,7 +82,7 @@ inline bool operator!=(const OnceStep& a, const OnceStep& b) {
     return !(a == b);
 }
 
-// Séquence de la macro 1 : . → 200 ms → onceKey1 → 200 ms → onceKey2.
+// Séquence de la macro 1 : . → 200 ms → onceKey1 → 300 ms → onceKey2.
 std::vector<OnceStep> buildOnceSteps(const Config& cfg);
 
 struct HoldActions {

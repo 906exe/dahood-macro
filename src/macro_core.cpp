@@ -241,9 +241,9 @@ CaptureResult applyCapturedKey(Config& cfg, CaptureTarget target, KeyId key) {
 std::vector<OnceStep> buildOnceSteps(const Config& cfg) {
     return {
         {OnceStepKind::Key, kFixedPeriodKey, 0},
-        {OnceStepKind::Wait, 0, kOnceWaitMs},
+        {OnceStepKind::Wait, 0, kOnceWaitBeforeKey1Ms},
         {OnceStepKind::Key, cfg.onceKey1, 0},
-        {OnceStepKind::Wait, 0, kOnceWaitMs},
+        {OnceStepKind::Wait, 0, kOnceWaitBeforeKey2Ms},
         {OnceStepKind::Key, cfg.onceKey2, 0},
     };
 }
