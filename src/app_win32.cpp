@@ -46,7 +46,7 @@ constexpr wchar_t kMutexName[] = L"DaHoodMacroTest_SingleInstance";
 #else
 constexpr wchar_t kMutexName[] = L"DaHoodMacro_SingleInstance";
 #endif
-constexpr wchar_t kAppVersion[] = L"v1.1";
+constexpr wchar_t kAppVersion[] = L"v1.1.1";
 constexpr int kAppIconId = 101; // ressource ICON de src/app.rc
 constexpr UINT_PTR kTimerId = 1;
 constexpr size_t kHookQueueCapacity = 64;
@@ -397,11 +397,11 @@ struct App {
                  DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
         drawChipBox(dc, chipPeriod, L".", false, false, true);
-        drawText(dc, smallFont, kMuted, waitLabel(dh::kOnceWaitBeforeKey1Ms),
+        drawText(dc, smallFont, kMuted, waitLabel(dh::kOnceWaitMs),
                  scaled(RECT{114, 246, 196, 290}), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         drawChip(dc, hitOnceKey1, dh::keyDisplayName(config.onceKey1), HitId::OnceKey1,
                  dh::CaptureTarget::OnceKey1);
-        drawText(dc, smallFont, kMuted, waitLabel(dh::kOnceWaitBeforeKey2Ms),
+        drawText(dc, smallFont, kMuted, waitLabel(dh::kOnceWaitMs),
                  scaled(RECT{272, 246, 354, 290}), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         drawChip(dc, hitOnceKey2, dh::keyDisplayName(config.onceKey2), HitId::OnceKey2,
                  dh::CaptureTarget::OnceKey2);

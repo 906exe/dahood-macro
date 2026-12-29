@@ -4,13 +4,10 @@ Date : 2026-12-28 (révision v1.1 : 2026-12-29)
 Statut : approuvé (approche A — C++ natif Win32)
 Projet : dossier local `DaHood Macro`
 
-## Révision v1.1 (2026-12-29)
+## Révisions
 
-- Attente entre `6` et `3` portée de 200 ms à 300 ms (celle entre `.` et `6` reste à 200 ms).
-- Logo **906** : icône de l'application et de la fenêtre (`assets/logo.ico`, `src/app.rc`) + logo dessiné dans l'en-tête ; version affichée `v1.1`.
-- Indicateurs actifs : la carte 1 affiche « MACRO 1 EN COURS » pendant la séquence, la carte 2 affiche « MACRO 2 EN COURS » tant que le bouton est maintenu, et le pied affiche « Macro 1 en cours… » / « Macro 2 en cours… (S + X maintenus) ».
-- La macro 1 est prévue pour l'emote **Moon Walk** : l'emote doit être possédée et la touche `6` correspond à son numéro (modifiable).
-- Le build de smoke test (`-DDH_TEST_ALLOW_INJECTED`) utilise un mutex d'instance unique distinct pour pouvoir tourner à côté de l'application normale.
+- **v1.1 (2026-12-29)** : logo **906** (icône de l'application et de la fenêtre via `assets/logo.ico` + `src/app.rc`, logo dessiné dans l'en-tête, version affichée `v1.1`) ; indicateurs actifs (badges « MACRO 1 EN COURS » / « MACRO 2 EN COURS », pied « Macro 1 en cours… » / « Macro 2 en cours… (S + X maintenus) ») ; rappel « 6 = n° de l'emote Moon Walk » (emote Moon Walk requise, `6` = son numéro) ; mutex d'instance distinct pour le build de smoke test.
+- **v1.1.1 (2026-12-29)** : retour de l'attente entre `6` et `3` à 200 ms (les deux attentes sont à 200 ms) ; version affichée `v1.1.1`.
 
 ## Intention
 
@@ -21,8 +18,8 @@ Remplacer TGMacro par notre propre petit logiciel Windows dédié à Da Hood : d
 1. **Macro 1 — « dahood » (Une fois à l'appui)**
    - Déclencheur par défaut : `C` (modifiable, clavier ou bouton souris).
    - À chaque appui physique (une seule fois, même si la touche reste enfoncée ou que la séquence tourne déjà) :
-     taper `.` (fixe) → attendre 200 ms → taper la touche 1 (défaut `6`, modifiable, clavier seulement ; numéro de l'emote Moon Walk) → attendre 300 ms → taper la touche 2 (défaut `3`, modifiable, clavier seulement).
-   - Le `.` et les deux attentes (200 ms puis 300 ms) ne sont pas modifiables dans cette version.
+     taper `.` (fixe) → attendre 200 ms → taper la touche 1 (défaut `6`, modifiable, clavier seulement ; numéro de l'emote Moon Walk) → attendre 200 ms → taper la touche 2 (défaut `3`, modifiable, clavier seulement).
+   - Le `.` et les deux attentes de 200 ms ne sont pas modifiables dans cette version.
    - L'emote **Moon Walk** doit être possédée pour que la séquence produise son effet en jeu.
 2. **Macro 2 — « run dahood » (Tant que maintenu / Hold)**
    - Activation par défaut : `XButton1` (bouton latéral souris, modifiable, clavier ou bouton souris).
@@ -70,14 +67,14 @@ Remplacer TGMacro par notre propre petit logiciel Windows dédié à Da Hood : d
 | `src/config_io.h/.cpp` | Lecture/écriture de `dahood_macro.ini`. |
 | `src/win_input.h/.cpp` | `SendInputSink` (envoi clavier via `SendInput`) et correspondance messages souris → touches. |
 | `src/app_win32.cpp` | Fenêtre, hooks clavier/souris bas niveau, capture de touche, timer 10 ms, UI GDI, `wWinMain`. |
-| `src/app.rc`, `assets/logo.ico` | Ressources Windows : icône 906 (16 à 256 px) et informations de version (1.1.0). |
+| `src/app.rc`, `assets/logo.ico` | Ressources Windows : icône 906 (16 à 256 px) et informations de version (1.1.1). |
 | `tests/` | Mini framework de test, tests unitaires core / config_io / win_input / engine, logger clavier et smoke test PowerShell. |
 
 ### Modèle de touches
 
 - Code clavier = code virtuel Windows (`0x08`–`0xFE`).
 - Boutons souris synthétiques : `kMouseX1=0x100`, `kMouseX2=0x101`, `kMouseLeft=0x102`, `kMouseRight=0x103`, `kMouseMiddle=0x104`.
-- Constantes : `.` fixe = `0xBE`, attente avant la 1re touche = 200 ms, attente avant la 2e touche = 300 ms, hold = `S` puis `X`, panique = `Fin` (`0x23`), annulation capture = `Échap` (`0x1B`).
+- Constantes : `.` fixe = `0xBE`, attente = 200 ms, hold = `S` puis `X`, panique = `Fin` (`0x23`), annulation capture = `Échap` (`0x1B`).
 - `Config { triggerOnce='C', onceKey1='6', onceKey2='3', triggerHold=kMouseX1 }`.
 - Format INI (nombres décimaux, 4 lignes, saut de ligne final) :
   ```
@@ -90,7 +87,7 @@ Remplacer TGMacro par notre propre petit logiciel Windows dédié à Da Hood : d
 ### Moteur
 
 - `onKeyDown(key, nowMs)` / `onKeyUp(key)` reçoivent les entrées physiques (non injectées), déclencheurs confondus.
-- **Once** : un front montant du déclencheur (suit l'état appuyé/relâché pour ignorer l'auto-repeat et les appuis pendant la séquence) démarre la séquence. `tick(now)` exécute les tapes dus ; les attentes (200 ms puis 300 ms) sont planifiées par `onceWakeAt`. La séquence se termine après la tape de la 2e touche (t = 500 ms).
+- **Once** : un front montant du déclencheur (suit l'état appuyé/relâché pour ignorer l'auto-repeat et les appuis pendant la séquence) démarre la séquence. `tick(now)` exécute les tapes dus ; les attentes de 200 ms sont planifiées par `onceWakeAt`. La séquence se termine après la tape de la 2e touche (t = 400 ms).
 - **Hold** : front montant → `S↓`, `X↓` ; front descendant → `X↑`, `S↑`. Auto-repeat ignoré.
 - `setEnabled(false)`, `releaseAll()`, `setConfig(...)` et la fermeture relâchent d'abord la macro 2 si active et annulent la macro 1. Désactivé, le moteur ignore tout (mais continue de suivre les fronts).
 - Un timer de 10 ms appelle `tick(GetTickCount64())` et rafraîchit l'état affiché.
@@ -106,10 +103,10 @@ Remplacer TGMacro par notre propre petit logiciel Windows dédié à Da Hood : d
 
 ### Interface (client 640 × 620 px logiques, mis à l'échelle DPI, double buffer GDI, police Bahnschrift avec repli)
 
-- En-tête : logo **906** (pastille rouge arrondie, texte blanc) + « DAHOOD » (rouge) + « MACRO » (gris) + « v1.1 » ; pastille cliquable à droite « ● MACROS ACTIVES » / « ● MACROS EN PAUSE ». L'icône de la fenêtre et de l'exécutable est le logo 906 (`LoadImageW` sur la ressource `ICON` 101).
+- En-tête : logo **906** (pastille rouge arrondie, texte blanc) + « DAHOOD » (rouge) + « MACRO » (gris) + « v1.1.1 » ; pastille cliquable à droite « ● MACROS ACTIVES » / « ● MACROS EN PAUSE ». L'icône de la fenêtre et de l'exécutable est le logo 906 (`LoadImageW` sur la ressource `ICON` 101).
 - Carte 1 « MACRO 1 · DAHOOD », badge « UNE FOIS À L'APPUI » (devient vert « MACRO 1 EN COURS » pendant la séquence) :
   - Déclencheur : bouton-pastille `[ C ]` cliquable.
-  - Séquence : `[ . ]  →  200 ms  →  [ 6 ]  →  300 ms  →  [ 3 ]` ; `6` et `3` cliquables, `.` grisé et non cliquable.
+  - Séquence : `[ . ]  →  200 ms  →  [ 6 ]  →  200 ms  →  [ 3 ]` ; `6` et `3` cliquables, `.` grisé et non cliquable.
   - Aide : « Touches 6 et 3 modifiables · 6 = n° de l'emote Moon Walk » (les noms suivent les touches configurées).
 - Carte 2 « MACRO 2 · RUN DAHOOD », badge « TANT QUE MAINTENU » (devient vert « MACRO 2 EN COURS » tant que le bouton est maintenu) :
   - Activation : `[ Souris X1 ]` cliquable.
@@ -125,8 +122,8 @@ Remplacer TGMacro par notre propre petit logiciel Windows dédié à Da Hood : d
 
 ## Tests
 
-- Unitaires (exécutables console, sans dépendance) : config par défaut, validation clavier/souris, noms français, capture de touche (validation, refus), construction de la séquence once et des actions hold, sérialisation/parse (aller-retour, valeurs invalides), lecture/écriture fichier, et moteur avec `IInputSink` factice + horloge manuelle : timing exact 0/200/500 ms, ordre des événements, auto-repeat, appuis pendant la séquence, pause/panique/relâche, changement de config pendant un hold, combinaison once + hold, mapping des messages souris.
-- Smoke test de bout en bout : build de test `tests\DaHoodMacroTest.exe` (`-DDH_TEST_ALLOW_INJECTED`, mutex d'instance distinct), ressources compilées avec `windres`, `tests\key_logger.exe` (hook clavier qui journalise tout, injecté compris), `tests\smoke_test.ps1` envoie `C` puis `XButton1` maintenu via `SendInput` et vérifie dans le journal l'ordre et les délais `.` → 200 ms → `6` → 300 ms → `3`, puis `S↓ X↓ … X↑ S↑` et la panique `Fin`. Captures d'écran `tests\smoke_ui_hold.png` (pendant le maintien) et `tests\smoke_ui.png` (en pause).
+- Unitaires (exécutables console, sans dépendance) : config par défaut, validation clavier/souris, noms français, capture de touche (validation, refus), construction de la séquence once et des actions hold, sérialisation/parse (aller-retour, valeurs invalides), lecture/écriture fichier, et moteur avec `IInputSink` factice + horloge manuelle : timing exact 0/200/400 ms, ordre des événements, auto-repeat, appuis pendant la séquence, pause/panique/relâche, changement de config pendant un hold, combinaison once + hold, mapping des messages souris.
+- Smoke test de bout en bout : build de test `tests\DaHoodMacroTest.exe` (`-DDH_TEST_ALLOW_INJECTED`, mutex d'instance distinct), ressources compilées avec `windres`, `tests\key_logger.exe` (hook clavier qui journalise tout, injecté compris), `tests\smoke_test.ps1` envoie `C` puis `XButton1` maintenu via `SendInput` et vérifie dans le journal l'ordre et les délais `.` → 200 ms → `6` → 200 ms → `3`, puis `S↓ X↓ … X↑ S↑` et la panique `Fin`. Captures d'écran `tests\smoke_ui_hold.png` (pendant le maintien) et `tests\smoke_ui.png` (en pause). Si la session de bureau n'est pas accessible (poste verrouillé), le script affiche `SKIP` et s'arrête sans échouer.
 - Build : `build.bat` / `mingw32-make` (compile les ressources avec `windres`) ; tests : `mingw32-make test`.
 - Vérification manuelle restante : partie réelle dans Da Hood (touches non injectées).
 

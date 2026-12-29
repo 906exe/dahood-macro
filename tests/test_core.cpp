@@ -135,15 +135,14 @@ TEST(once_steps_default_sequence) {
     const auto steps = dh::buildOnceSteps(dh::Config{});
     const std::vector<dh::OnceStep> expected = {
         {dh::OnceStepKind::Key, dh::kFixedPeriodKey, 0},
-        {dh::OnceStepKind::Wait, 0, dh::kOnceWaitBeforeKey1Ms},
+        {dh::OnceStepKind::Wait, 0, dh::kOnceWaitMs},
         {dh::OnceStepKind::Key, (dh::KeyId)'6', 0},
-        {dh::OnceStepKind::Wait, 0, dh::kOnceWaitBeforeKey2Ms},
+        {dh::OnceStepKind::Wait, 0, dh::kOnceWaitMs},
         {dh::OnceStepKind::Key, (dh::KeyId)'3', 0},
     };
     CHECK(steps == expected);
     CHECK_EQ((unsigned)dh::kFixedPeriodKey, 0xBEu);
-    CHECK_EQ(dh::kOnceWaitBeforeKey1Ms, 200);
-    CHECK_EQ(dh::kOnceWaitBeforeKey2Ms, 300);
+    CHECK_EQ(dh::kOnceWaitMs, 200);
 }
 
 TEST(once_steps_use_configured_keys) {
@@ -156,7 +155,7 @@ TEST(once_steps_use_configured_keys) {
     CHECK_EQ(steps[4].key, (dh::KeyId)0x20);
     CHECK_EQ(steps[0].key, dh::kFixedPeriodKey);
     CHECK_EQ(steps[1].waitMs, 200);
-    CHECK_EQ(steps[3].waitMs, 300);
+    CHECK_EQ(steps[3].waitMs, 200);
 }
 
 TEST(hold_actions_press_s_then_x_and_release_x_then_s) {

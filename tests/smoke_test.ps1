@@ -56,6 +56,22 @@ public static class NativeInput {
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int X, int Y, int cx, int cy, uint uFlags);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
+    [DllImport("user32.dll", SetLastError = true)] static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint access);
+    [DllImport("user32.dll", SetLastError = true)] static extern bool CloseDesktop(IntPtr hDesktop);
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool GetUserObjectInformationW(IntPtr hObj, int index, System.Text.StringBuilder info, int length, out int needed);
+
+    // Vrai si le bureau d'entree actif est le bureau utilisateur normal.
+    // Faux si la session est verrouillee ou sur un bureau securise (SendInput et captures y sont bloques).
+    public static bool IsDefaultDesktopActive() {
+        IntPtr h = OpenInputDesktop(0, false, 0x0001);
+        if (h == IntPtr.Zero) { return false; }
+        try {
+            System.Text.StringBuilder sb = new System.Text.StringBuilder(256);
+            int needed;
+            if (!GetUserObjectInformationW(h, 2, sb, sb.Capacity * 2, out needed)) { return false; }
+            return sb.ToString() == "Default";
+        } finally { CloseDesktop(h); }
+    }
 
     // Appui + relachement dans le meme lot SendInput (touches virtuelles).
     public static void KeyTap(ushort vk) {
@@ -75,17 +91,31 @@ public static class NativeInput {
 }
 '@
 
+# Capture facultative de la fenetre : ignoree si la session de bureau n'est pas
+# accessible (poste verrouille), sans faire echouer le test fonctionnel.
+$shotWarning = $null
 function Save-WindowShot([IntPtr]$window, [string]$path) {
-    $r = New-Object NativeInput+RECT
-    [NativeInput]::GetWindowRect($window, [ref]$r) | Out-Null
-    $w = $r.Right - $r.Left
-    $h = $r.Bottom - $r.Top
-    $bmp = New-Object System.Drawing.Bitmap $w, $h
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.CopyFromScreen($r.Left, $r.Top, 0, 0, (New-Object System.Drawing.Size($w, $h)))
-    $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
-    $g.Dispose()
-    $bmp.Dispose()
+    try {
+        $r = New-Object NativeInput+RECT
+        [NativeInput]::GetWindowRect($window, [ref]$r) | Out-Null
+        $w = $r.Right - $r.Left
+        $h = $r.Bottom - $r.Top
+        $bmp = New-Object System.Drawing.Bitmap $w, $h
+        $g = [System.Drawing.Graphics]::FromImage($bmp)
+        $g.CopyFromScreen($r.Left, $r.Top, 0, 0, (New-Object System.Drawing.Size($w, $h)))
+        $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+        $g.Dispose()
+        $bmp.Dispose()
+    } catch {
+        $script:shotWarning = $_.Exception.Message
+    }
+}
+
+if (-not [NativeInput]::IsDefaultDesktopActive()) {
+    Write-Host 'SMOKE TEST: SKIP (session de bureau verrouillee ou indisponible : injection et captures impossibles)'
+    if (Test-Path $testExe) { Remove-Item $testExe -Force }
+    Pop-Location
+    exit 0
 }
 
 $logger = $null
@@ -205,7 +235,7 @@ if ($null -ne $tDot -and $null -ne $t6) {
 
 if ($null -ne $t6 -and $null -ne $t3) {
     $d2 = $t3 - $t6
-    if ($d2 -lt 250 -or $d2 -gt 650) { $problems += "delai 6 -> 3 hors plage [250,650]: $d2 ms" }
+    if ($d2 -lt 150 -or $d2 -gt 500) { $problems += "delai 6 -> 3 hors plage [150,500]: $d2 ms" }
 } else { $problems += 'evenements 6 ou 3 manquants' }
 
 if ($null -ne $tS -and $null -ne $tXUp) {
@@ -214,7 +244,9 @@ if ($null -ne $tS -and $null -ne $tXUp) {
 } else { $problems += 'evenements S ou X up manquants' }
 
 if ($problems.Count -eq 0) {
-    Write-Host "SMOKE TEST: PASS ($actual ; .->6=$d1 ms ; 6->3=$d2 ms ; hold=$holdDur ms)"
+    $shotNote = ''
+    if ($shotWarning) { $shotNote = " ; captures ignorees (bureau indisponible)" }
+    Write-Host "SMOKE TEST: PASS ($actual ; .->6=$d1 ms ; 6->3=$d2 ms ; hold=$holdDur ms$shotNote)"
     $code = 0
 }
 else {

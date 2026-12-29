@@ -12,7 +12,7 @@ Double-clique sur `DaHoodMacro.exe` (Windows 10/11 x64). Une seule instance peut
 
 | Macro | Déclencheur par défaut | Comportement |
 | --- | --- | --- |
-| **Macro 1 · DAHOOD** | `C` (modifiable) | À chaque appui : tape `.`, attend 200 ms, tape `6`, attend 300 ms, tape `3`. Le `.` et les deux attentes (200 ms puis 300 ms) sont fixes. `6` et `3` sont modifiables (clavier uniquement). |
+| **Macro 1 · DAHOOD** | `C` (modifiable) | À chaque appui : tape `.`, attend 200 ms, tape `6`, attend 200 ms, tape `3`. Le `.` et les deux attentes de 200 ms sont fixes. `6` et `3` sont modifiables (clavier uniquement). |
 | **Macro 2 · RUN DAHOOD** | `Souris X1` (modifiable) | Tant que le bouton est maintenu : maintient `S` puis `X`. Au relâchement : relâche `X` puis `S`. Seul le bouton d'activation est modifiable ; `S` et `X` sont fixes. |
 
 ### Emote Moon Walk (macro 1)
@@ -69,7 +69,7 @@ mingw32-make smoke       # ou : powershell -NoProfile -ExecutionPolicy Bypass -F
 
 Les ressources (`src\app.rc`, `assets\logo.ico`) sont compilées avec `windres` (fourni avec MinGW-w64) pour intégrer l'icône 906 et les informations de version à l'exécutable.
 
-Le smoke test compile un build de test (`-DDH_TEST_ALLOW_INJECTED`) qui ne traite que les entrées injectées (il reste insensible aux frappes et clics réels), journalise les touches injectées avec `tests\key_logger.exe` et vérifie l'ordre, les délais (`. → 200 ms → 6 → 300 ms → 3`) et la panique `Fin` pendant un maintien. Il écrit deux captures : `tests\smoke_ui_hold.png` (pendant le maintien, « Macro 2 en cours ») et `tests\smoke_ui.png` (en pause après la panique).
+Le smoke test compile un build de test (`-DDH_TEST_ALLOW_INJECTED`) qui ne traite que les entrées injectées (il reste insensible aux frappes et clics réels), journalise les touches injectées avec `tests\key_logger.exe` et vérifie l'ordre, les délais (`. → 200 ms → 6 → 200 ms → 3`) et la panique `Fin` pendant un maintien. Il écrit deux captures : `tests\smoke_ui_hold.png` (pendant le maintien, « Macro 2 en cours ») et `tests\smoke_ui.png` (en pause après la panique). Si la session de bureau n'est pas accessible (poste verrouillé ou bureau sécurisé), le smoke test affiche `SKIP` et s'arrête sans échouer (ni injection ni capture possibles).
 
 ## Avertissement
 
