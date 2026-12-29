@@ -2,6 +2,8 @@
 
 Logiciel Windows maison dédié à **Da Hood** (Roblox) : un seul exécutable portable, sans installation, avec une interface sombre en français et deux macros configurables. Il remplace TGMacro pour ces deux macros.
 
+**Téléchargement :** [dernière version — `DaHoodMacro.exe`](https://github.com/906exe/dahood-macro/releases/latest) (Windows 10/11 x64, portable).
+
 ## Lancement
 
 Double-clique sur `DaHoodMacro.exe` (Windows 10/11 x64). Une seule instance peut tourner à la fois. Les macros sont actives dès le lancement (pastille verte « MACROS ACTIVES »).
